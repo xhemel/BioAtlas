@@ -1,0 +1,49 @@
+/* Use the course home grid, typography and pea illustration for the entry page. */
+body.locked .logo {cursor:pointer}
+body.locked header>.wrap {height:76px;flex-wrap:nowrap;gap:12px}
+body.locked #infoButton {display:flex;margin-left:auto;min-height:44px;white-space:nowrap}
+#gate .lesson h1 {font:700 clamp(30px,2.7vw,36px)/1.16 Georgia,serif;max-width:78%;letter-spacing:-.022em}
+#gate .actions {display:flex;align-items:flex-start;flex-direction:column;gap:2px}
+#gate .actions button {min-height:44px}
+#gate .actions button:disabled {cursor:progress;opacity:.7}
+#gate .lesson p {line-height:1.65;max-width:60%;text-wrap:pretty}
+#gate .word .term {margin-top:24px}
+#gate .word .term button {color:#513819;text-align:left;text-underline-offset:.2em}
+#gate #termMeaning {font-size:16px;line-height:1.7;margin-bottom:18px}
+#gate .homeStart {min-height:44px}
+#gate .quickLinks {flex-wrap:wrap;gap:12px}
+#gate .quickLinks span {font-size:14px;color:#52675d}
+#gate #entryStatus {font-size:15px;color:#194b37;max-width:63%;padding:8px 0}
+#gate #entryStatus.error {color:#833728}
+#gate #explain:not(:empty) {margin-top:22px;font-size:16px;line-height:1.7}
+#gate #explain strong {display:block;margin-bottom:4px;color:var(--green)}
+#gate #explain .retry {color:#833728}
+#gate .option svg {margin-left:auto}
+.gateDialog {border:none;color:var(--ink);background:white;max-height:90dvh;width:min(92%,480px);border-radius:20px;padding:24px}
+.gateDialog::backdrop {background:#0d2d284d}
+.gateDialog .toolBtn {min-height:44px;min-width:44px}
+.gateDialog h2 {font-size:22px}
+.gateDialog p {margin-top:12px;line-height:1.7;font-size:16px}
+.remember {display:flex;gap:9px;align-items:center;min-height:44px;color:#365a49;font-size:14px;cursor:pointer}
+.remember input {margin:0;accent-color:var(--green);width:17px;height:17px;flex:none}
+.remember input:focus-visible {outline:3px solid #d59738;outline-offset:3px}
+#gate .actions {max-width:68%}
+#gate .actions button {justify-content:center}
+#transfer .forget {min-height:44px}
+@media(max-width:400px){.remember{font-size:13px}#gate .actions{max-width:76%}}
+@media(max-width:740px) {
+ body.locked header>.wrap {height:62px;flex-direction:row;justify-content:space-between}
+ #gate .lesson p {max-width:67%;margin-bottom:16px}
+ #gate .lesson h1 {max-width:86%;margin-top:16px}
+ #gate .word .term {margin-top:16px;margin-bottom:12px}
+ #gate .quickLinks {margin-top:14px}
+ #gate .quickLinks span {width:100%}
+ #gate .icon-btn {width:44px;height:44px}
+ .gateDialog {padding:18px}
+}
+@media(max-width:360px){
+ #gate .lesson h1 {font-size:28px}
+ #gate .lesson p {max-width:74%}
+ body.locked .logo {font-size:22px}
+ body.locked .logo svg {width:28px}
+}

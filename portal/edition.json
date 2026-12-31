@@ -1,0 +1,12 @@
+{
+  "version": "2.0",
+  "html": {
+    "bytes": 42549373,
+    "sha256": "54700d5538b6d03f0f7f6c8ded9bb4b75c0dbc682f3a632b90b075e93948e566"
+  },
+  "zip": {
+    "bytes": 27250955,
+    "sha256": "a274ae96ea87998e38cb10c906d25222d3c654625fc8bd2b6e6bd20cf6b31975"
+  },
+  "diagramCsp": "sha256-XdHkOJF9lt9V3FfnZw1JzW1uXh8tXgRReW6TS4C2SwE="
+}

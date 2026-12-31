@@ -1,0 +1,18 @@
+.notesFigure .svg-act {pointer-events:auto;cursor:pointer}
+.notesFigure .svg-act:focus-visible {outline:3px solid #c47f24;outline-offset:2px}
+.notesFigure [data-piece] {touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.notesFigure [data-piece].moving,.notesFigure [data-piece].moving * {pointer-events:none;opacity:.76}
+.notesFigure [data-dock].hovered {filter:drop-shadow(0 0 .5rem #75bd65)}
+.bookTools {font-size:15px;line-height:1.58;color:#355446;text-wrap:pretty;overflow-wrap:anywhere;min-width:0}
+.bookTools .lab-variables {display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));margin:14px 0 8px}
+.bookTools :is(.lab-field,.num-lab){display:grid;align-content:start;min-width:0;gap:4px}
+.bookTools :is(.lab-hint,.lab-actions,.challenge-echo,.num-pair,small) {grid-column:1/-1}
+.bookTools :is(.segments,.lab-actions){display:flex;flex-wrap:wrap;gap:6px}
+.bookTools button {padding:7px 11px;min-height:42px;background:white;color:#284c3c;border:1px solid #ccdcca;border-radius:9px;font-size:14px;font-weight:500}
+.bookTools button:is(.on,.chosen,.active,.primary) {background:#deefda;border-color:#5b886b;font-weight:600;color:#174331}
+.bookTools button:disabled{opacity:.6;cursor:default}
+.bookTools :is(input,select){accent-color:var(--green);width:100%;min-width:0;height:44px;margin:0}
+.bookTools :is(input:not([type=range]),select){background:white;border:1px solid #ccdcca;border-radius:9px;padding:6px 9px}
+.bookTools [aria-invalid=true] {outline:2px solid #ab4a32}
+.bookTools output {float:right;font-variant-numeric:tabular-nums;padding-left:5px;font-weight:600}
+.bookTools .labResult:not(:empty),.bookTools .lab-hint{margin-top:8px}

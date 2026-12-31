@@ -1,0 +1,59 @@
+<header>
+  <div class="wrap row">
+    <!--LOGO-->
+    <button class="link" id="infoButton" type="button" aria-haspopup="dialog">File help</button>
+  </div>
+</header>
+<main class="wrap" id="gate">
+  <div id="home">
+    <div class="top">
+      <section class="card lesson">
+        <div class="label"><svg class="icon" aria-hidden="true"><use href="#book"/></svg>AP Biology · Course library</div>
+        <h1>Open your course</h1>
+        <p>Choose your BioAtlas file to resume all 229 lessons. Your file stays on this device.</p>
+        <div class="actions">
+          <button id="pickCourse" type="button" class="primary">Open course file <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+          <input id="filePicker" type="file" accept=".html,.zip,application/zip,text/html" hidden>
+          <label class="remember"><input id="remember" type="checkbox">Remember on this device</label>
+        </div>
+        <div id="entryStatus" role="status" aria-live="polite" hidden></div>
+        <!--PLANT-->
+      </section>
+      <section class="card word">
+        <div class="between">
+          <div class="label"><svg class="icon" aria-hidden="true"><use href="#cards"/></svg>Random term</div>
+          <button id="sampleSwap" class="icon-btn" aria-label="Shuffle term"><svg class="icon" aria-hidden="true"><use href="#shuffle"/></svg></button>
+        </div>
+        <div aria-live="polite">
+          <div class="between term"><h2><button class="gloss" aria-expanded="false" aria-controls="termMeaning" id="sampleWord"></button></h2></div>
+          <p id="definition"></p>
+          <p lang="zh-CN" id="termMeaning" hidden></p>
+        </div>
+        <button id="sampleDefine" class="homeStart">Show meaning <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+      </section>
+    </div>
+    <section class="card review">
+      <div class="between">
+        <h2 class="row"><svg class="icon" aria-hidden="true"><use href="#cards"/></svg>Quick review</h2>
+        <button class="icon-btn" id="sampleNext" aria-label="Shuffle review"><svg class="icon" aria-hidden="true"><use href="#shuffle"/></svg></button>
+      </div>
+      <div class="content" aria-live="polite">
+        <div id="reviewTopic"></div>
+        <h3 id="prompt"></h3>
+        <div id="options" role="group" aria-labelledby="prompt"></div>
+        <div id="explain" role="status"></div>
+      </div>
+      <div class="between quickLinks">
+        <span>Free preview · Answers stay out of your study record.</span>
+        <button class="homeStart" id="another">Next question <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+      </div>
+    </section>
+  </div>
+</main>
+<dialog class="gateDialog" id="help" aria-labelledby="helpTitle">
+  <div class="between"><h2 id="helpTitle">Open your course file</h2><button class="toolBtn" aria-label="Close"><svg class="icon"><use href="#close"/></svg></button></div>
+  <p>Choose the original <strong>BioAtlas-2.0.zip</strong> or the <strong>BioAtlas.html</strong> inside it. The reader checks the edition and opens it locally. It does not upload your file.</p>
+  <p>Choose <strong>Remember on this device</strong> only on a personal device. To remove that copy later, go to <strong>Study stats → Study data</strong>.</p>
+  <p>Progress is saved separately in your browser. Use <strong>Study data</strong> to export or import a JSON backup. The preview below is available without a file.</p>
+</dialog>
+<noscript>Enable JavaScript to study in BioAtlas.</noscript>
