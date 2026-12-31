@@ -38,3 +38,19 @@ jobs:
         run: |
           python3 -I -B tools/render.py --check
           python3 -I -B tests/preview.py
+      - name: Prepare the trusted runtime build
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Reproduce the locked runtime from the reviewed Learn Atlas revision
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          revision=$(python -I -B tools/verify_runtime.py --revision)
+          trusted=$(mktemp -d)
+          git init --quiet "$trusted/framework"
+          git -C "$trusted/framework" fetch --no-tags --depth=1 https://github.com/xhemel/LearnAltas.git "$revision"
+          git -C "$trusted/framework" checkout --detach --quiet "$revision"
+          python -m pip install --only-binary=:all: --require-hashes -r "$trusted/framework/requirements.lock"
+          python -I -B "$trusted/framework/lesson" runtime -o "$trusted/runtime"
+          python -I -B tools/verify_runtime.py "$trusted/runtime"
