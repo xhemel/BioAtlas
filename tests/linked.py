@@ -1,15 +1,16 @@
 """Checks for links, wrong choices, keyboard input, animations, and data isolation."""
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 import json,sys
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from course import open_reader
 out=Path('evidence')/sys.argv[1];out.mkdir(exist_ok=True)
 with sync_playwright() as pw:
  b=pw.chromium.launch()
- p=b.new_page(offline=True,viewport={'width':1024,'height':768})
+ p=b.new_page(offline=True,service_workers='block',viewport={'width':1024,'height':768})
  errors=[];p.on('pageerror',lambda e:errors.append(e.stack[:260]))
- p.on('request',lambda r:errors.append('Network') if r.url.startswith('http') else None)
  p.set_default_timeout(5000)
- p.goto(Path('release/BioAtlas.html').resolve().as_uri())
+ open_reader(p,errors)
  ev=p.evaluate
  def click(s):p.locator(s).first.click()
  def go(h):ev("h=>location.hash=h",h);p.wait_for_timeout(400)
@@ -26,7 +27,12 @@ with sync_playwright() as pw:
  click('#catalogTab');click('#reviewNav');p.wait_for_selector('.examRows')
  assert ev("document.querySelectorAll('.examRow').length===66")
  go('lesson/1.1')
- click('.playSteps');p.wait_for_function("cardStates.get('notes-scale').pos>0")
+ slider=p.locator('#sceneHere .frameStepper input')
+ caption=p.locator('#sceneHere .frameText').inner_text()
+ expect(slider).to_have_value('0')
+ click('.playSteps')
+ expect(slider).to_have_value('1',timeout=5800)
+ assert p.locator('#sceneHere .frameText').inner_text()!=caption
  click('.playSteps');p.wait_for_timeout(300)
  assert ev("!dayRecord().n&&document.querySelector('.playSteps').textContent==='Play'")
  shot('steps')

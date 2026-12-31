@@ -28,6 +28,21 @@ git diff --cached --check
 python3 -I -B tools/quality.py --staged
 ```
 
+The preflight uses Git to check that ignore rules still cover course files, study exports, private inputs and test evidence. An ignored file can still be staged explicitly. Always read the staged file list.
+
+### Optional local course check
+
+Maintainers who already have an authorized 2.0 edition can use it to test the built reader in a trusted checkout. Keep the file outside Git. Use a local Python environment with Playwright and its Chromium browser installed.
+
+```sh
+python3 -I -B tools/render.py --check
+python3 -I -B tests/course.py /path/to/BioAtlas-2.0.zip
+```
+
+The command also accepts the original HTML file. It verifies the edition, loads the static reader from `docs/` in an offline browser and uses temporary profiles. By default it runs all three suites. Choose `--suite linked` for vocabulary, playback and retry checks, `--suite journey` for the study and recovery flows, or `--suite scan` for all lessons and graded items in both languages.
+
+Keep this check on a personal machine. The command refuses to open a course in GitHub Actions. The public checks work without a course file. Use only a brief, non-sensitive result in a PR and keep test output and screenshots private.
+
 ## Write a reviewable PR
 
 Use `type(scope): short description`. The scope is optional and the title can contain English or Chinese. Keep it within 100 characters. Use a lowercase type from this list.

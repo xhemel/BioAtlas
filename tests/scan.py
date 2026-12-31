@@ -1,15 +1,15 @@
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 import json,sys,time
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from course import open_reader
 out=Path('evidence')/sys.argv[1];out.mkdir(exist_ok=True)
-url=Path('release/BioAtlas.html').resolve().as_uri()
 with sync_playwright() as pw:
  b=pw.chromium.launch()
- p=b.new_page(reduced_motion='reduce',offline=True)
+ p=b.new_page(reduced_motion='reduce',offline=True,service_workers='block')
  errors=[]
  p.on('pageerror',lambda e:errors.append(e.stack[:350]))
- p.on('request',lambda r:errors.append('Unwanted network') if r.url.startswith('http') else None)
- p.goto(url)
+ open_reader(p,errors)
  ev=p.evaluate
  assert not errors,errors
  ev("""()=>{

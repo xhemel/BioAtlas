@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_SIZE = 5 * 1024 * 1024
@@ -44,6 +45,31 @@ def check_oid(value):
 
 def filenames(data):
     return {entry.decode("utf-8") for entry in data.split(b"\0") if entry}
+
+
+def ignores_exports(raw):
+    """Parse only ignore rules in an empty Git repo. No real exports are opened."""
+    examples = {
+        "BioAtlas-2026-01-01.json", "reports/BioAtlas-1.x-original.json",
+        "BioAtlas-site.json", "BioAtlas-1735689600000.json", "BioAtlas-2.0.zip",
+        "BioAtlas-Home.html", "release/BioAtlas.html", "library/notes.pdf",
+        "private/study.sqlite3", "evidence/lesson.png",
+    }
+    if not raw or len(raw) > 64 * 1024 or b"\0" in raw:
+        return False
+    # Check Git's own interpretation, including later negations. The isolated
+    # directory has no hooks, templates, user files or candidate checkout.
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        isolated = ("--git-dir=" + str(root / ".git"), "--work-tree=" + str(root))
+        git(*isolated, "init", "--quiet", "--template=", root=root)
+        (root / ".gitignore").write_bytes(raw)
+        try:
+            ignored = git(*isolated, "-c", "core.excludesFile=/dev/null", "check-ignore", "--no-index",
+                          "--stdin", "-z", stdin=b"".join(s.encode() + b"\0" for s in examples), root=root)
+        except Rejected:
+            return False
+        return filenames(ignored) == examples
 
 
 def limits(sizes):

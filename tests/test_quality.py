@@ -10,7 +10,8 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tools"))
+sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
+import course
 import policy
 import proposal
 import quality
@@ -88,6 +89,25 @@ class ProposalChecks(unittest.TestCase):
 
 
 class PolicyChecks(unittest.TestCase):
+    def test_optional_suites_use_only_published_assets(self):
+        paths = {str(path.relative_to(ROOT / "docs")) for path in (ROOT / "docs").rglob("*")
+                 if path.suffix in {".html", ".js", ".css", ".mjs"}}
+        self.assertEqual(paths, set(course.STATIC))
+        self.assertTrue(all((ROOT / "tests" / (name + ".py")).is_file() for name in course.SUITES))
+
+    def test_private_course_command_is_local_only(self):
+        with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true"}):
+            with self.assertRaisesRegex(ValueError, "outside GitHub Actions"):
+                course.verified_path("example.zip")
+
+    def test_exports_are_ignored_before_staging(self):
+        rules = (ROOT / ".gitignore").read_bytes()
+        self.assertTrue(trees.ignores_exports(rules))
+        self.assertFalse(trees.ignores_exports(None))
+        self.assertFalse(trees.ignores_exports(rules + b"!BioAtlas-site.json\n"))
+        self.assertFalse(trees.ignores_exports(b"*.zip\n*.html\n"))
+        self.assertFalse(trees.ignores_exports(rules + b"!reports/BioAtlas-1.x-original.json\n"))
+
     def test_public_sources_do_not_match_their_own_guard(self):
         self.assertFalse(policy.text_issues("tools/policy.py", (ROOT / "tools/policy.py").read_bytes()))
         self.assertFalse(policy.check_html((ROOT / "docs/index.html").read_text()))

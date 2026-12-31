@@ -1,14 +1,14 @@
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 import json,sys
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from course import open_reader,after_navigation
 out=Path('evidence')/sys.argv[1];out.mkdir(exist_ok=True)
-url=Path('release/BioAtlas.html').resolve().as_uri()
 def flow(browser,w,h,touch):
- p=browser.new_page(viewport={'width':w,'height':h},has_touch=touch,offline=True,accept_downloads=True,reduced_motion='reduce')
+ p=browser.new_page(viewport={'width':w,'height':h},has_touch=touch,offline=True,service_workers='block',accept_downloads=True,reduced_motion='reduce')
  p.set_default_timeout(4000)
  errors=[];shots=[]
  p.on('pageerror',lambda e:errors.append(e.stack[:450]))
- p.on('request',lambda r:errors.append('Network') if r.url.startswith('http') else None)
  p.add_init_script("let seed=426;Math.random=()=>((seed=seed*16807%2147483647)/2147483647)")
  ev=p.evaluate;key=p.keyboard.press
  def step(name,snap=True):
@@ -30,7 +30,7 @@ def flow(browser,w,h,touch):
  def restore(backup):
   p.locator('#importFile').set_input_files({'name':'sample.json','mimeType':'application/json','buffer':json.dumps(backup).encode()})
   p.wait_for_timeout(120)
- p.goto(url);step('home')
+ open_reader(p,errors);step('home')
  assert ev("!profile.last&&!attempts.size&&$('totalAccuracy').textContent==='Not tested'&&document.querySelector('.lesson strong').textContent==='0%'")
  c('[data-panel=Mistakes]');step('empty');c('.logo')
  c('#swap');c('#english');c('#moreTerm');p.wait_for_selector('dialog#termDetail[open]');key('Escape');key('Escape')
@@ -80,7 +80,7 @@ def flow(browser,w,h,touch):
  assert ev("profile.completed['14.2']")
  y=center('.geneSample p [data-key=locus]');print('before home',y,ev('profile.position'));c('.logo')
  p.wait_for_selector('#home');assert ev("document.querySelector('.lesson strong').textContent==='100%'")
- print('saved',ev("JSON.parse(localStorage.getItem(studyKey)).position"));p.reload();c('.lesson .primary');p.wait_for_selector('#courseBody');p.wait_for_timeout(240)
+ p.reload();after_navigation(p);c('.lesson .primary');p.wait_for_selector('#courseBody');p.wait_for_timeout(240)
  print('resumed',ev('[profile.position,scrollY]'));assert abs(ev('scrollY')-y)<8,(ev('scrollY'),y)
  assert ev("currentLesson==='14.2'&&$('myNotes').querySelector('textarea').value.startsWith('Two')&&attempts.size===5")
  step('resume')
@@ -125,7 +125,7 @@ def flow(browser,w,h,touch):
    key(str(1+(j if correct else (j+1)%4)))
   assert ev("deck.answer?.correct")==correct
  answer();step('answered')
- key('Space');p.reload();c('[data-study=learn]')
+ key('Space');p.reload();after_navigation(p);c('[data-study=learn]')
  assert ev("wordKey(deck.queue[0])==='locus'&&deck.question.mode==='term'")
  answer(False);key('Space')
  for j in range(24):
@@ -152,9 +152,11 @@ def flow(browser,w,h,touch):
  legacy={'format':'bioatlas-backup','schema':1,'profile':{'version':1,'last':'14.2','notes':{'lesson_14.2':'A pea'},'scores':{'4|14.1':{'n':2,'hit':1},'0|locus':{'grade':3}},'errors':{'4|14.1':{'tries':1,'fixed':False}}}}
  restore(legacy)
  with p.expect_navigation():c('#replace')
+ after_navigation(p)
  assert ev("attempts.size===1&&profile.notes['14.2']==='A pea'&&flags.learned.size===0&&statsOf(wordIds.get('locus')).passed[0]==='meaning'")
  c('#dataTools');restore(archive)
  with p.expect_navigation():c('#replace')
+ after_navigation(p)
  assert ev("attempts.size===6&&flags.learned.size===5&&profile.completed['14.2']")
  step('restored',False)
  print('PASS',w,len(shots),flush=True)

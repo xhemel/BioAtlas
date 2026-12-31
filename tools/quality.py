@@ -36,6 +36,8 @@ def review(snapshot):
         errors.append("Restore the BioAtlas quality workflow.")
     elif len(files[WORKFLOW]) <= 128 * 1024:
         errors.extend(policy.workflow_issues(files[WORKFLOW]))
+    if not trees.ignores_exports(files.get(".gitignore")):
+        errors.append("Restore .gitignore coverage for BioAtlas exports, private sources and test evidence.")
     template = files.get(TEMPLATE, b"").decode(errors="replace")
     if (not {"summary", "verification", "privacy", "visual evidence"} <= proposal.sections(template).keys()
             or f"- [ ] {proposal.CHECK}" not in template):

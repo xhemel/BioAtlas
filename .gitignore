@@ -11,7 +11,8 @@
 /.openai/
 /node_modules/
 /.env*
-**/BioAtlas*.html
+**/[Bb]io[Aa]tlas*.html
+**/[Bb]io[Aa]tlas*.json
 **/*.ba
 /app/diagrams.js
 /figures/
