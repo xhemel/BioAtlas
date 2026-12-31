@@ -82,11 +82,28 @@ def read_tree(revision, root=ROOT):
     return files
 
 
-def local(staged=False, root=ROOT):
+def comparison(ref="auto", root=ROOT):
+    """Use locally known refs only. Include all commits that will appear on the PR."""
+    if ref == "auto":
+        candidates = ("refs/remotes/upstream/main", "refs/remotes/origin/main", "refs/heads/main")
+        available = git("for-each-ref", "--format=%(refname)", *candidates, root=root).splitlines()
+        ref = next((name for name in candidates if name.encode() in available), None)
+    if not ref or not re.fullmatch(r"[\w][\w./-]*", ref) or ".." in ref:
+        raise Rejected("Choose a local base branch or commit with --base, for example --base origin/main.")
+    try:
+        target = git("rev-parse", "--verify", "--end-of-options", ref + "^{commit}", root=root)
+        common = git("merge-base", "HEAD", check_oid(target.decode().strip()), root=root)
+    except Rejected:
+        raise Rejected("Cannot find the PR base or its shared history. Fetch main and specify --base.") from None
+    return ref, check_oid(common.decode().strip())
+
+
+def local(staged=False, root=ROOT, base="HEAD"):
+    diff = ["diff", "--name-only", "--no-renames", "--no-ext-diff", "-z"]
     if staged:
         tree = git("write-tree", root=root).decode().strip()
         files = read_tree(tree, root)
-        changed = filenames(git("diff", "--cached", "--name-only", "--no-ext-diff", "-z", root=root))
+        changed = filenames(git(*diff, "--cached", base, "--", root=root))
         return Snapshot(files, changed)
     names = filenames(git("ls-files", "-z", "--cached", "--others", "--exclude-standard", root=root))
     paths = {}
@@ -97,7 +114,7 @@ def local(staged=False, root=ROOT):
         if path.is_file():
             paths[name] = path
     limits([p.stat().st_size for p in paths.values()])
-    changed = filenames(git("diff", "--name-only", "--no-ext-diff", "-z", "HEAD", root=root))
+    changed = filenames(git(*diff, base, "--", root=root))
     changed |= filenames(git("ls-files", "-z", "--others", "--exclude-standard", root=root))
     return Snapshot({name: path.read_bytes() for name, path in paths.items()}, changed)
 

@@ -96,8 +96,9 @@ def check_build(files, changed):
         if not edition_ok(json.loads(files["portal/edition.json"])):
             return ["Invalid edition fingerprint or diagram integrity policy."], []
         expected = {"docs/" + n: data for n, data in outputs(files.__getitem__)}
-    except (KeyError, ValueError, TypeError, UnicodeError, RecursionError):
-        return ["The reader is missing a source asset or has a malformed template."], []
+    except (KeyError, ValueError, TypeError, UnicodeError, RecursionError, IndexError):
+        return ["Check app/template.html for the body, logo and drawing elements, then verify "
+                "the source list in tools/render.py and rebuild the reader."], []
     actual = {n for n in files if n.startswith("docs/")}
     if actual - set(expected):
         issues.append("Unexpected public file under docs/. Keep only generated reader assets there.")
@@ -243,12 +244,14 @@ def workflow_issues(raw):
                 or config.get("ref") != trusted or config.get("persist-credentials") is not False
                 or config.get("submodules") is not False or any("uses" in s for s in steps[1:])):
             return ["Pin checkout to a full SHA, select the trusted base and disable persistent credentials."]
+        browser = ["python3 -I -B tools/render.py --check", "python3 -I -B tests/preview.py"]
         if (len(steps) != 4 or steps[1].get("run") != "python3 -I -B tools/quality.py ci"
                 or steps[2].get("run") != "python3 -I -B tests/test_quality.py -v"
-                or any("if" in s for s in steps[1:3]) or
-                steps[3].get("if") != "github.event_name == 'push' && github.ref == 'refs/heads/main'"
+                or any("if" in s for s in steps[:3])
+                or steps[3].get("run", "").strip().splitlines() != browser
+                or steps[3].get("if") != "github.event_name == 'push' && github.ref == 'refs/heads/main'"
                 or any("continue-on-error" in s for s in [job, *steps])):
-            return ["Keep the PR validator mandatory and restrict browser execution to trusted main."]
+            return ["Keep the PR validator mandatory. Rebuild and test the preview only on trusted main."]
     except (KeyError, TypeError, ValueError, AttributeError, IndexError, RecursionError):
         return ["The quality workflow structure is invalid."]
     return []

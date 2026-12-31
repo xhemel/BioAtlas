@@ -66,11 +66,15 @@ python3 -I -B tools/quality.py --staged \
   --body-file ../bioatlas-pr.md
 ```
 
-The output path must be new. Edit the draft and check it again before pasting the title and body into GitHub. The validator reads changed paths from the local diff or staged index. GitHub validates the entire proposed merge against its base.
+Choose a new path outside the repository. Edit the draft and run the check again before pasting your title and body into GitHub.
+
+**Checking a branch with existing commits.** Refresh your local copy of the target branch before drafting. For a normal clone, run `git fetch origin main`. For a fork, fetch the upstream repository instead. A title and body check includes changes since your branch split from main, even if the index is now clean. The tool looks for `upstream/main`, `origin/main`, then `main`. It prints the chosen reference and shared commit, without fetching anything. Pass `--base upstream/main` or an explicit commit to select a different base.
+
+With `--staged`, only the index and existing branch commits count. Without it, the checker includes unstaged changes and untracked public files. GitHub checks the proposed merge against the current target. Resolve conflicts and check again after updating a branch.
 
 ## What the checks do
 
-The local preflight is available in every checkout. The following GitHub events apply when the quality workflow is installed on the default branch. Check the [Actions tab](https://github.com/xhemel/BioAtlas/actions) for the active workflows.
+The [BioAtlas checks workflow](.github/workflows/quality.yml) runs on the following events. Use the [Actions tab](https://github.com/xhemel/BioAtlas/actions/workflows/quality.yml) to find the latest result for your commit.
 
 | Event | Checks |
 | --- | --- |
@@ -81,6 +85,8 @@ The local preflight is available in every checkout. The following GitHub events 
 **BioAtlas quality** checks a PR by reading Git objects. It checks out the trusted base, parses changed content as data and compares generated output against the trusted renderer. It does not install dependencies from the PR, execute its scripts, start its server or publish a preview. The workflow has read-only repository permissions and uses a full commit ID for checkout.
 
 A maintainer should review changes to workflows, the renderer, edition fingerprints and vendored libraries carefully. A renderer change that alters its output format may require a compatible transition in the trusted renderer first. Ensure the offline edition, CSP pin, ZIP and HTML fingerprints agree before supporting a new edition. Keep private edition bytes out of Git.
+
+Before merging, match the latest **BioAtlas quality** result to the proposed commit, read the diff and check the evidence from the submitter. A successful static check alone cannot confirm the behavior of the new code on a device. Unresolved merge conflicts can prevent a PR run from starting. A missing, cancelled or outdated run does not count as a pass.
 
 The first submitted version of a public PR is already visible. Review the contents locally before pushing. Checks detect common mistakes and cannot guarantee correctness or confidentiality.
 

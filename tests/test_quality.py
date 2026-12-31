@@ -54,6 +54,24 @@ class ProposalChecks(unittest.TestCase):
     def test_headings_alone_are_not_visual_evidence(self):
         self.assertTrue(proposal.validate(TITLE, body("Desktop and mobile"), ["portal/gate.html"]))
 
+    def test_viewport_sizes_require_an_observation(self):
+        for sizes in ("Desktop 1360 + mobile 390", "Desktop 1360 plus phone 390",
+                      "Desktop 1360x900 and iPad 820 × 1180",
+                      "桌面 1360px 手机 390px"):
+            self.assertTrue(proposal.validate(TITLE, body(sizes), ["portal/gate.html"]))
+        self.assertFalse(proposal.validate(TITLE, body("1360px, 390px — 无横向滚动"), ["portal/gate.html"]))
+
+    def test_only_viewport_width_counts(self):
+        for sizes in ("Desktop 1360 × 900 retained focus.", "iPad 820 × 1180 retained focus."):
+            self.assertTrue(proposal.validate(TITLE, body(sizes), ["app/reader.css"]))
+        for sizes in ("1360x900 and 390x844 retained focus.", "在1360px和390px下界面都没有溢出"):
+            self.assertFalse(proposal.validate(TITLE, body(sizes), ["app/reader.css"]))
+
+    def test_repeated_placeholders_and_numeric_answers(self):
+        for placeholder in ("TODO TODO", "TBD, TODO", "待补充", "123"):
+            self.assertTrue(proposal.validate(TITLE, body().replace(SUMMARY, placeholder), []))
+            self.assertTrue(proposal.validate(TITLE, body().replace(RESULT, placeholder), []))
+
     def test_code_samples_do_not_confirm_privacy(self):
         raw = body().replace("- [x]", "```md\n- [x]") + "```"
         self.assertTrue(proposal.validate(TITLE, raw, []))
@@ -115,9 +133,13 @@ class PolicyChecks(unittest.TestCase):
         del sample["portal/edition.json"]
         self.assertTrue(policy.check_build(sample, set())[0])
 
+    def test_incomplete_layout_receives_a_repair_instruction(self):
+        sample = trees.local().files
+        sample["app/template.html"] = b"<p>Missing body</p>\n"
+        errors, _ = policy.check_build(sample, {"app/template.html"})
+        self.assertIn("app/template.html", errors[0])
+
     def test_workflow_consistency(self):
-        if not (ROOT / quality.WORKFLOW).is_file():
-            self.skipTest("Workflow not installed in this checkout")
         current = (ROOT / quality.WORKFLOW).read_bytes()
         self.assertFalse(policy.workflow_issues(current))
         for original, substitute in [
@@ -126,15 +148,17 @@ class PolicyChecks(unittest.TestCase):
             (b"persist-credentials: false", b"persist-credentials: true"),
             (b"pull_request.base.sha", b"pull_request.head.sha"),
             (b"pull_request:", b"pull_request_target:"),
+            (b"python3 -I -B tests/preview.py", b"echo complete"),
+            (b"python3 -I -B tools/render.py --check", b"echo built"),
         ]:
             self.assertTrue(policy.workflow_issues(current.replace(original, substitute)))
 
-    def test_ci_requires_workflow(self):
+    def test_review_requires_workflow(self):
         snapshot = trees.local()
         snapshot.files.pop(quality.WORKFLOW, None)
         with mock.patch.object(policy, "check_syntax", return_value=[]):
-            issues, _ = quality.review(snapshot, ci=True)
-        self.assertIn("Restore the BioAtlas quality workflow.", issues)
+            issues, _ = quality.review(snapshot)
+            self.assertIn("Restore the BioAtlas quality workflow.", issues)
 
     def test_bounds(self):
         with self.assertRaises(trees.Rejected):
@@ -144,6 +168,44 @@ class PolicyChecks(unittest.TestCase):
 
 
 class EventChecks(unittest.TestCase):
+    def test_committed_reader_changes_count_in_local_pr_review(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp).resolve()
+
+            def git(*args):
+                return trees.git("-c", "user.name=Test", "-c", "user.email=fixture@example.invalid",
+                                 *args, root=repo).decode().strip()
+
+            git("init", "-q", "-b", "main")
+            (repo / "portal").mkdir()
+            css = repo / "portal/gate.css"
+            css.write_text("body { color: black; }\n")
+            git("add", "portal/gate.css")
+            git("commit", "-qm", "base")
+            base = git("rev-parse", "HEAD")
+            self.assertEqual(trees.comparison(root=repo), ("refs/heads/main", base))
+            git("update-ref", "refs/remotes/origin/main", base)
+            git("switch", "-qc", "reader-fix")
+            css.write_text("body { color: blue; }\n")
+            git("commit", "-qam", "reader")
+            (repo / "README.md").write_text("Explain the change.\n")
+            git("add", "README.md")
+            git("commit", "-qm", "documentation")
+            self.assertEqual(trees.comparison(root=repo), ("refs/remotes/origin/main", base))
+            self.assertEqual(trees.comparison("origin/main", repo)[1], base)
+            self.assertEqual(trees.local(True, repo).changed, set())
+            committed = trees.local(True, repo, base)
+            self.assertEqual(committed.changed, {"README.md", "portal/gate.css"})
+            self.assertTrue(proposal.validate(TITLE, body(""), committed.changed))
+            self.assertFalse(proposal.validate(TITLE, body(), committed.changed))
+            # Restore the original file in the index, then change only the working copy.
+            git("restore", "--source", base, "--staged", "portal/gate.css")
+            self.assertEqual(trees.local(True, repo, base).changed, {"README.md"})
+            self.assertEqual(trees.local(False, repo, base).changed, committed.changed)
+            for ref in ("missing", "--help", "bad..ref"):
+                with self.assertRaises(trees.Rejected):
+                    trees.comparison(ref, repo)
+
     def test_local_git_objects_simulate_pr_and_merge_queue(self):
         """Fetch a local synthetic merge as blobs and leave the checked-out base intact."""
         with tempfile.TemporaryDirectory() as tmp:

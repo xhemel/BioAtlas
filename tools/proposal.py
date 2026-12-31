@@ -12,10 +12,11 @@ TITLE = re.compile(
 )
 CHECK = "I checked for private course files, study records and credentials."
 VISUAL = re.compile(r"^(?:app/|portal/|docs/(?!assets/|\.nojekyll)|tools/render\.py$)")
+DIMENSIONS = re.compile(r"(?<!\d)(\d{3,4})\s*(?:px)?\s*[x×]\s*\d{3,4}(?:\s*px)?(?!\d)", re.I)
 COMMENT = re.compile(r"<!--.*?-->", re.S)
 PLACEHOLDER = re.compile(
     r"(?:\[?[ xX]?\]? *(?:todo|tbd|wip|none|n/?a|not applicable|not tested|same as title|"
-    r"fill (?:me )?in|change me|tests? passed|tested|done|待补|无|待定|未测试)|<[^<>]+>)[.。!… ]*",
+    r"fill (?:me )?in|change me|tests? passed|passed|tested|done|待补充?|无|待定|未测试)|<[^<>]+>)[.。!… ]*",
     re.I,
 )
 
@@ -25,7 +26,11 @@ def meaningful(value):
     for line in value.splitlines():
         plain = re.sub(r"^\s*(?:[-*+]\s+|\d+\.\s+)?(?:\[[ xX]\]\s*)?", "", line)
         plain = re.sub(r"[`*_~]", "", plain).strip()
-        if plain and not PLACEHOLDER.fullmatch(plain) and len(re.findall(r"\w", plain)) >= 3:
+        if not plain or PLACEHOLDER.fullmatch(plain):
+            continue
+        if all(PLACEHOLDER.fullmatch(token) for token in re.split(r"[\s,，。;；]+", plain) if token):
+            continue
+        if sum(ch.isalpha() for ch in plain) >= 3:
             return True
     return False
 
@@ -61,11 +66,15 @@ def validate(title, body, paths):
         evidence = parts.get("visual evidence", "")
         internal = re.fullmatch(r"(?:N/?A|No visual change|无界面改动)\s*[-—–:：]\s*(.+)",
                                 evidence, re.I | re.S)
-        desktop = re.search(r"\b(?:desktop|laptop|1[0-9]{3}(?:px)?)\b|桌面|电脑", evidence, re.I)
+        # A desktop viewport height of 900 is not a second, narrow viewport.
+        widths = DIMENSIONS.sub(r" \1 ", evidence)
+        desktop = re.search(r"\b(?:desktop|laptop|[1-9][0-9]{3}(?:px)?)\b|桌面|电脑",
+                            widths, re.I | re.ASCII)
         narrow = re.search(r"\b(?:narrow|mobile|phone|tablet|ipad|[3-9][0-9]{2}(?:px)?)\b|"
-                           r"手机|窄屏|平板|移动端", evidence, re.I)
-        description = re.sub(r"(?i)\b(?:and|desktop|laptop|mobile|narrow|tablet|ipad|phone)\b|"
-                             r"桌面|手机|窄屏|平板|移动端", "", evidence)
+                           r"手机|窄屏|平板|移动端", widths, re.I | re.ASCII)
+        description = re.sub(r"\b(?:and|plus|or|desktop|laptop|mobile|narrow|tablet|ipad|phone)\b|"
+                             r"桌面|电脑|手机|窄屏|平板|移动端|\d+\s*(?:px)?", "", widths,
+                             flags=re.I | re.ASCII)
         if not ((internal and meaningful(internal[1])) or (desktop and narrow and meaningful(description))):
             errors.append("In Visual evidence, include desktop and mobile/tablet observations, "
                           "or write N/A — followed by the reason there is no visible change.")

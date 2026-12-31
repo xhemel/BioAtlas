@@ -1,5 +1,7 @@
 # BioAtlas
 
+[![BioAtlas checks](https://github.com/xhemel/BioAtlas/actions/workflows/quality.yml/badge.svg?branch=main)](https://github.com/xhemel/BioAtlas/actions/workflows/quality.yml)
+
 [Open the reader](https://xhemel.github.io/BioAtlas/) to try an interactive biology question or explore a term in English and Chinese. The reader pairs English AP vocabulary with bilingual explanations, visual models, automatically graded practice and a mistake review queue.
 
 ## Open your course

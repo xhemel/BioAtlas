@@ -14,7 +14,7 @@ WORKFLOW = ".github/workflows/quality.yml"
 TEMPLATE = ".github/pull_request_template.md"
 
 
-def review(snapshot, ci=False):
+def review(snapshot):
     files = snapshot.files
     errors, warnings = [], []
     if snapshot.proposal:
@@ -33,10 +33,7 @@ def review(snapshot, ci=False):
                 label = path
             errors.append(f"{label} — {message}")
     if WORKFLOW not in files:
-        if ci:
-            errors.append("Restore the BioAtlas quality workflow.")
-        else:
-            warnings.append("GitHub Actions configuration is absent. Local verification is available.")
+        errors.append("Restore the BioAtlas quality workflow.")
     elif len(files[WORKFLOW]) <= 128 * 1024:
         errors.extend(policy.workflow_issues(files[WORKFLOW]))
     template = files.get(TEMPLATE, b"").decode(errors="replace")
@@ -79,19 +76,27 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", nargs="?", choices=["local", "ci"], default="local")
     parser.add_argument("--staged", action="store_true", help="Inspect exactly the Git index")
+    parser.add_argument("--base", help="Compare with this branch or commit. PR drafts default to main.")
     parser.add_argument("--title", help="Preview the PR title and description together")
     parser.add_argument("--body-file", type=Path)
     args = parser.parse_args()
     ci = args.mode == "ci"
     if bool(args.title is not None) != bool(args.body_file):
         parser.error("Pass both --title and --body-file.")
-    if ci and (args.staged or args.body_file):
+    if ci and (args.staged or args.body_file or args.base is not None):
         parser.error("CI checks only the GitHub event and candidate snapshot.")
     try:
-        snapshot = trees.current_event() if ci else trees.local(args.staged)
+        if ci:
+            snapshot = trees.current_event()
+        else:
+            base = "HEAD"
+            if args.body_file or args.base is not None:
+                ref, base = trees.comparison("auto" if args.base is None else args.base)
+                print(f"Checking changes since the common ancestor with {ref} ({base[:12]}).")
+            snapshot = trees.local(args.staged, base=base)
         if args.body_file:
             snapshot.proposal = (args.title, args.body_file.read_text(encoding="utf-8"))
-        errors, warnings = review(snapshot, ci=ci)
+        errors, warnings = review(snapshot)
         return report(errors, warnings, ci)
     except (trees.Rejected, RuntimeError) as exc:
         return report([str(exc)], [], ci)
