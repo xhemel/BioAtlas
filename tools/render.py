@@ -12,8 +12,8 @@ SCRIPTS = [
 ]
 
 
-def read(name):
-    return (ROOT / name).read_text(encoding="utf-8")
+def local_bytes(name):
+    return (ROOT / name).read_bytes()
 
 
 def between(text, start, end):
@@ -21,7 +21,12 @@ def between(text, start, end):
     return text[at:text.index(end, at) + len(end)]
 
 
-def outputs():
+def outputs(load=local_bytes):
+    """Render from disk or from a read-only mapping of a proposed Git tree."""
+    def read(name):
+        return load(name).decode("utf-8")
+
+
     edition = json.loads(read("portal/edition.json"))
     template = read("app/template.html")
     body = template.split("<body>", 1)[1]
@@ -56,7 +61,7 @@ def outputs():
     yield "preview.js", read("portal/preview.js").encode()
     yield "open.js", read("portal/open.js").replace("/*EDITION*/null", json.dumps(edition)).encode()
     for name in ["pdf.mjs", "worker.mjs", "pdfjs.LICENSE"]:
-        yield "assets/" + name, (ROOT / "vendor" / name).read_bytes()
+        yield "assets/" + name, load("vendor/" + name)
     yield ".nojekyll", b""
 
 

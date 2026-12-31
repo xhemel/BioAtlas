@@ -34,6 +34,10 @@ Open [localhost](http://127.0.0.1:8000/). File verification uses Web Crypto, whi
 - `tools/render.py` builds the static files in `docs/`. Edit the source first, then regenerate.
 - `build.py`, `textbook.py` and `curriculum.py` support private offline and server builds. They require the separate educational source set. Run those builds in a private workspace. Never publish their outputs, course files or personal backups.
 
+## Contribute
+
+Follow the [contributor guide](CONTRIBUTING.md) for local checks, a PR draft helper and release verification. Read the [privacy and reporting guide](SECURITY.md) before sharing files or screenshots. See [Actions](https://github.com/xhemel/BioAtlas/actions) for the current checks and Pages deployments.
+
 ## License
 
 The original software is [MIT licensed](LICENSE). The PDF.js runtime includes its [Apache 2.0 license](vendor/pdfjs.LICENSE). Separately supplied learning materials retain their respective rights. BioAtlas is independent of the College Board.
