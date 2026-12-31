@@ -27,7 +27,7 @@ class Preview(BaseHTTPRequestHandler):
         elif path == "/public_preview.js":
             blob = (ROOT / "tests/public_preview.js").read_bytes()
             mime = "application/javascript"
-        elif path in ("/preview.js", "/open.js", "/style.css"):
+        elif path in ("/preview.js", "/open.js", "/style.css", "/base.css"):
             blob = (ROOT / "docs" / path[1:]).read_bytes()
             mime = "text/css" if path.endswith("css") else "application/javascript"
         else:

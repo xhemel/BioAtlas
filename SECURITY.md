@@ -7,3 +7,9 @@ If you suspect a disclosure or security issue, stop sharing the affected materia
 Maintainers should confirm the scope, revoke affected access where appropriate and coordinate remediation before public discussion. A later deletion does not remove earlier copies. Use sample data when validating a fix.
 
 The Pages build stores study progress on the device. Browser storage can be cleared and can be read by other pages on the same origin. Use a private browser profile on a personal device. Export a backup before moving devices or clearing browser data.
+
+## Edition boundaries
+
+The file picker accepts the reviewed ZIP or HTML by size and SHA-256. These values identify the expected edition. They do not grant permission to distribute it. The 3.0 reader takes its framework from the pinned public runtime. Lesson-specific JavaScript runs inside an isolated frame. Treat custom code as reviewable software before using it, including during local preview. Never publish a hosted subject build under `docs/`.
+
+Version 2 and version 3 keep distinct local progress slots on Pages. Forgetting a remembered course does not remove study records. A private server is responsible for protecting every resource and the study service. No server credentials or personal records belong in this repository.

@@ -12,14 +12,15 @@ function packageBytes(id) {
   }
   return bytes.subarray(0,at);
 }
-const resource = id => id === "maple"
-  ? URL.createObjectURL(new Blob([packageBytes(id)], {type:"image/png"}))
-  : new URL("assets/" + id + ".mjs", location.href).href;
+const cardFrameURL = new URL("card-frame.html", location.href).href;
+const localStudySlot = "bioatlas.pages.v3";
+const resource = id => new URL("assets/" + id + ".mjs", location.href).href;
 const sourceBytes = async id => packageBytes(id);
 function downloadMaterial(id, doc) {
   downloadFile(new Blob([packageBytes(id)], {type:"application/pdf"}),doc.name);
 }
 function mountCourseStorage(box) {
+  localEdition.mount(box);
   if (!localEdition.remembered) return;
   const panel = document.createElement("section");
   const forget = document.createElement("button");

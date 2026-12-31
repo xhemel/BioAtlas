@@ -1,0 +1,41 @@
+{
+  "repository": "xhemel/LearnAltas",
+  "compatibility": {
+    "archived.js": {
+      "bytes": 123927,
+      "sha256": "7ba41e4d62c7f0b9b67ffbbf49c99661fdb352afb48f8d4e2948083eb898947f"
+    },
+    "startup.js": {
+      "bytes": 2250,
+      "sha256": "0bdcdbb80d01ff68887b821450180a2353803a1ea481d3dd807066446e5f4334"
+    }
+  },
+  "version": "3.0.0",
+  "commit": "b7c6f185d11a3de6831931b184472d5b7cce6e5d",
+  "assets": {
+    "study.js": {
+      "bytes": 178749,
+      "sha256": "c98a4ac09328796c4c2246c4a0c5b00732e90645585d144ffba5390328d99f8c"
+    },
+    "base.css": {
+      "bytes": 87700,
+      "sha256": "062ee746efb09684cd0837ee317b9bcd63fd65284199fa46cf2e277c2176d9ab"
+    },
+    "card-frame.html": {
+      "bytes": 3261,
+      "sha256": "d25cfd8ebf9f0632c0b0222720785f1d97085786fdd2b9b1ebfcbf68d069d91a"
+    },
+    "assets/pdf.mjs": {
+      "bytes": 537769,
+      "sha256": "522ad2c83bc8a0010e7f0cc60d0892b77c8d2bf2c9702dc12288311d94270f42"
+    },
+    "assets/worker.mjs": {
+      "bytes": 1327591,
+      "sha256": "b4c8353ded0d88d2e2009574a29eb4e0c3ff7e942ecdf51ef5f71566a9667f31"
+    },
+    "assets/pdfjs.LICENSE": {
+      "bytes": 10174,
+      "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
+    }
+  }
+}

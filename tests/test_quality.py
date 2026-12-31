@@ -16,6 +16,8 @@ import policy
 import proposal
 import quality
 import trees
+import verify_runtime
+import render
 
 TITLE = "fix(reader): keep position after closing a definition"
 SUMMARY = "Keep the reading position so the previous sentence remains visible."
@@ -114,6 +116,7 @@ class PolicyChecks(unittest.TestCase):
 
     def test_private_material_cannot_be_published(self):
         for name in ["private/data.json", "notes.pdf", "record.ba", "data/terms.json",
+                     "course.lesson", "sample.term", "test.jsonl", "books/1.txt",
                      "BioAtlas-2.0.zip", "app/diagrams.js", ".env", "../outside.js", "docs/a.sqlite"]:
             self.assertTrue(policy.path_problem(name), name)
         for raw in [b"%PDF-test", b"PK\x03\x04", b"\x00binary", b"data:application/pdf;base64," + b"A"*33,
@@ -147,7 +150,8 @@ class PolicyChecks(unittest.TestCase):
     def test_output_must_be_generated_and_complete(self):
         sample = trees.local().files
         self.assertFalse(policy.check_build(sample, set())[0])
-        for name in ["docs/index.html", "docs/style.css", "docs/assets/pdf.mjs", "docs/extra.html"]:
+        for name in ["docs/index.html", "docs/style.css", "docs/assets/pdf.mjs", "docs/extra.html",
+                     "docs/archived.js", "docs/study.js", "docs/card-frame.html", "docs/base.css"]:
             modified = {**sample, name: b"stale\n"}
             self.assertTrue(policy.check_build(modified, {name})[0])
         del sample["portal/edition.json"]
@@ -155,9 +159,9 @@ class PolicyChecks(unittest.TestCase):
 
     def test_incomplete_layout_receives_a_repair_instruction(self):
         sample = trees.local().files
-        sample["app/template.html"] = b"<p>Missing body</p>\n"
-        errors, _ = policy.check_build(sample, {"app/template.html"})
-        self.assertIn("app/template.html", errors[0])
+        sample["portal/gate.html"] = b"<p>Missing body</p>\n"
+        errors, _ = policy.check_build(sample, {"portal/gate.html"})
+        self.assertIn("portal/gate.html", errors[0])
 
     def test_workflow_consistency(self):
         current = (ROOT / quality.WORKFLOW).read_bytes()
@@ -172,6 +176,38 @@ class PolicyChecks(unittest.TestCase):
             (b"python3 -I -B tools/render.py --check", b"echo built"),
         ]:
             self.assertTrue(policy.workflow_issues(current.replace(original, substitute)))
+
+    def test_runtime_workflow_runs_only_on_reviewed_main(self):
+        current = (ROOT / quality.WORKFLOW).read_bytes()
+        if b"tools/verify_runtime.py" in current:
+            self.assertFalse(policy.workflow_issues(current, True))
+            self.assertTrue(policy.workflow_issues(current.replace(b"== 'push'", b"== 'pull_request'"), True))
+            self.assertTrue(policy.workflow_issues(current.replace(b"--require-hashes", b""), True))
+            self.assertTrue(policy.workflow_issues(current.replace(b"LearnAltas.git", b"other.git"), True))
+            self.assertTrue(policy.workflow_issues(current.replace(b"3.12", b"3.10"), True))
+        else:
+            self.assertTrue(policy.workflow_issues(current, True))
+
+    def test_runtime_matches_clean_export_exactly(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)
+            for key in render.RUNTIME:
+                asset = target / key
+                asset.parent.mkdir(exist_ok=True, parents=True)
+                asset.write_bytes((ROOT / "docs" / key).read_bytes())
+            verify_runtime.compare(target)
+            extra = target / "course.html"
+            extra.write_text("unexpected", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                verify_runtime.compare(target)
+            extra.unlink()
+            asset = target / "study.js"
+            asset.write_bytes(b"!" + asset.read_bytes()[1:])
+            with self.assertRaises(ValueError):
+                verify_runtime.compare(target)
+            asset.unlink()
+            with self.assertRaises(ValueError):
+                verify_runtime.compare(target)
 
     def test_review_requires_workflow(self):
         snapshot = trees.local()

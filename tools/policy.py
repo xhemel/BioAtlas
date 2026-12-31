@@ -12,7 +12,7 @@ from render import outputs
 
 PRIVATE_ROOTS = {
     "content", "library", "data", "figures", "private", "course", "release", "dist",
-    "evidence", ".openai", ".wrangler", ".ssh", ".aws", "node_modules", "__pycache__",
+    "evidence", "lessons", "vocabulary", "questions", "books", "sources", "originals", ".openai", ".wrangler", ".ssh", ".aws", "node_modules", "__pycache__",
 }
 BLOCKED_NAMES = {"app/diagrams.js", "prototype.html", "bioatlas.html", "bioatlas-home.html"}
 ALLOWED = {".py", ".js", ".mjs", ".css", ".html", ".md", ".json", ".yml", ".yaml",
@@ -72,10 +72,13 @@ def text_issues(path, blob):
     return errors
 
 
-def edition_ok(meta):
-    if not isinstance(meta, dict) or set(meta) != {"version", "html", "zip", "diagramCsp"}:
+def edition_ok(meta, legacy=False):
+    keys = {"version", "html", "zip"}
+    if legacy:
+        keys.add("diagramCsp")
+    if not isinstance(meta, dict) or set(meta) != keys:
         return False
-    if not re.fullmatch(r"\d+\.\d+(?:\.\d+)?", str(meta["version"])):
+    if not re.fullmatch("2[.]0" if legacy else r"3[.]\d+(?:[.]\d+)?", str(meta["version"])):
         return False
     for name in ("html", "zip"):
         value = meta[name]
@@ -85,6 +88,8 @@ def edition_ok(meta):
             return False
         if not re.fullmatch(r"[0-9a-f]{64}", str(value["sha256"])):
             return False
+    if not legacy:
+        return True
     token = meta["diagramCsp"]
     return bool(isinstance(token, str) and re.fullmatch(r"sha256-[a-zA-Z0-9+/]{43}=", token)
                 and len(base64.b64decode(token[7:], validate=True)) == 32)
@@ -93,11 +98,12 @@ def edition_ok(meta):
 def check_build(files, changed):
     issues, warnings = [], []
     try:
-        if not edition_ok(json.loads(files["portal/edition.json"])):
+        if (not edition_ok(json.loads(files["portal/edition.json"]))
+                or not edition_ok(json.loads(files["portal/legacy.json"]), legacy=True)):
             return ["Invalid edition fingerprint or diagram integrity policy."], []
         expected = {"docs/" + n: data for n, data in outputs(files.__getitem__)}
     except (KeyError, ValueError, TypeError, UnicodeError, RecursionError, IndexError):
-        return ["Check app/template.html for the body, logo and drawing elements, then verify "
+        return ["Check portal/gate.html, framework.lock.json and the published assets. Verify "
                 "the source list in tools/render.py and rebuild the reader."], []
     actual = {n for n in files if n.startswith("docs/")}
     if actual - set(expected):
@@ -105,6 +111,8 @@ def check_build(files, changed):
     for name, data in expected.items():
         if files.get(name) != data:
             issues.append(f"{name} is stale or missing. {GENERATED}")
+    if "framework.lock.json" in changed:
+        warnings.append("Confirm the reviewed Learn Atlas commit, compatibility script digests and runtime changes.")
     if "tools/render.py" in changed:
         warnings.append("The renderer changed. A maintainer should review the generator and output together.")
     return issues, warnings
@@ -142,12 +150,12 @@ def check_html(html):
     page.feed(html)
     page.close()
     checks = []
-    if page.duplicate or page.template_depth or not {"filePicker", "pickCourse", "studyView"} <= page.ids:
+    if page.duplicate or page.template_depth or not {"filePicker", "pickCourse", "infoButton"} <= page.ids:
         checks.append("Check the course picker, unique IDs and template boundaries.")
-    if page.scripts != ["preview.js", "open.js"] or page.styles != ["style.css"]:
+    if page.scripts != ["preview.js", "open.js"] or page.styles != ["base.css", "style.css"]:
         checks.append("The entry page needs the reviewed script and stylesheet list.")
     directives = {p.split()[0]: p.split()[1:] for p in page.csp.split(";") if p.split()}
-    if (directives.get("default-src") != ["'none'"] or directives.get("connect-src") != ["'self'"]
+    if (directives.get("frame-src") != ["'self'"] or directives.get("default-src") != ["'none'"] or directives.get("connect-src") != ["'self'"]
             or directives.get("base-uri") != ["'none'"] or directives.get("form-action") != ["'none'"]
             or not re.fullmatch(r"'self' 'sha256-[a-zA-Z0-9+/]{43}='",
                                 " ".join(directives.get("script-src", [])))):
@@ -220,7 +228,18 @@ def check_syntax(path, raw):
     return []
 
 
-def workflow_issues(raw):
+REBUILD = """revision=$(python -I -B tools/verify_runtime.py --revision)
+trusted=$(mktemp -d)
+git init --quiet "$trusted/framework"
+git -C "$trusted/framework" fetch --no-tags --depth=1 https://github.com/xhemel/LearnAltas.git "$revision"
+git -C "$trusted/framework" checkout --detach --quiet "$revision"
+python -m pip install --only-binary=:all: --require-hashes -r "$trusted/framework/requirements.lock"
+python -I -B "$trusted/framework/lesson" runtime -o "$trusted/runtime"
+python -I -B tools/verify_runtime.py "$trusted/runtime"
+""".splitlines()
+
+
+def workflow_issues(raw, require_rebuild=False):
     """Protect the expected trigger set and the base-only review contract."""
     required = {"opened", "edited", "synchronize", "reopened", "ready_for_review", "converted_to_draft"}
     trusted = "${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.sha }}"
@@ -242,14 +261,25 @@ def workflow_issues(raw):
         if (job["name"] != "BioAtlas quality" or "permissions" in job or "if" in job
                 or not re.fullmatch(r"actions/checkout@[0-9a-f]{40}", checkout["uses"])
                 or config.get("ref") != trusted or config.get("persist-credentials") is not False
-                or config.get("submodules") is not False or any("uses" in s for s in steps[1:])):
+                or config.get("submodules") is not False or any("uses" in s for s in steps[1:4])):
             return ["Pin checkout to a full SHA, select the trusted base and disable persistent credentials."]
         browser = ["python3 -I -B tools/render.py --check", "python3 -I -B tests/preview.py"]
-        if (len(steps) != 4 or steps[1].get("run") != "python3 -I -B tools/quality.py ci"
+        main_only = "github.event_name == 'push' && github.ref == 'refs/heads/main'"
+        if require_rebuild and len(steps) == 4:
+            return ["Keep the trusted runtime reproduction step."]
+        if len(steps) == 6:
+            build, verify = steps[4:]
+            if (set(build) != {"name", "uses", "if", "with"} or set(verify) != {"name", "if", "run"}
+                    or build["if"] != main_only or verify["if"] != main_only
+                    or build["uses"] != "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0"
+                    or build["with"] != {"python-version": "3.12"}
+                    or verify["run"].strip().splitlines() != REBUILD):
+                return ["Reproduce only the locked Learn Atlas revision, on trusted main."]
+        if (len(steps) not in (4, 6) or steps[1].get("run") != "python3 -I -B tools/quality.py ci"
                 or steps[2].get("run") != "python3 -I -B tests/test_quality.py -v"
                 or any("if" in s for s in steps[:3])
                 or steps[3].get("run", "").strip().splitlines() != browser
-                or steps[3].get("if") != "github.event_name == 'push' && github.ref == 'refs/heads/main'"
+                or steps[3].get("if") != main_only
                 or any("continue-on-error" in s for s in [job, *steps])):
             return ["Keep the PR validator mandatory. Rebuild and test the preview only on trusted main."]
     except (KeyError, TypeError, ValueError, AttributeError, IndexError, RecursionError):

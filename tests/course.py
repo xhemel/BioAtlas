@@ -12,12 +12,14 @@ ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 ORIGIN = "https://reader.example.invalid/BioAtlas/"
 EDITION = "BIOATLAS_TEST_EDITION"
-SUITES = ("linked", "journey", "scan")
+SUITES = ("reader",)
 STATIC = {
     "index.html": "text/html; charset=utf-8",
     "style.css": "text/css; charset=utf-8",
+    "base.css": "text/css; charset=utf-8",
+    "card-frame.html": "text/html; charset=utf-8",
     **{name: "text/javascript; charset=utf-8" for name in (
-        "preview.js", "open.js", "study.js", "startup.js", "assets/pdf.mjs", "assets/worker.mjs",
+        "preview.js", "open.js", "study.js", "reader.js", "archived.js", "startup.js", "assets/pdf.mjs", "assets/worker.mjs",
     )},
 }
 
@@ -29,17 +31,18 @@ def verified_path(candidate):
     path = Path(candidate).expanduser().resolve()
     if path.is_relative_to(ROOT):
         raise ValueError("Keep the personal edition outside the repository.")
-    metadata = json.loads((ROOT / "portal/edition.json").read_text(encoding="utf-8"))
+    versions = [json.loads((ROOT / f"portal/{name}.json").read_bytes()) for name in ("edition", "legacy")]
     if path.is_file():
         size = path.stat().st_size
         for key in ("html", "zip"):
-            entry = metadata[key]
-            if size == entry["bytes"] and hashlib.sha256(path.read_bytes()).hexdigest() == entry["sha256"]:
-                return path
+            for metadata in versions:
+                entry = metadata[key]
+                if size == entry["bytes"] and hashlib.sha256(path.read_bytes()).hexdigest() == entry["sha256"]:
+                    return path
     raise ValueError("Choose the original course ZIP or its BioAtlas.html file.")
 
 
-def open_reader(page, errors):
+def open_reader(page, errors, remember=False):
     """Use a fresh offline context. Only known, local static assets are served."""
     if EDITION not in os.environ:
         page.on("request", lambda r: errors.append("External request") if r.url.startswith("http") else None)
@@ -48,6 +51,8 @@ def open_reader(page, errors):
         def local_only(route):
             req = route.request
             name = (req.url[len(ORIGIN):] or "index.html") if req.url.startswith(ORIGIN) else None
+            if name == "?choose=1":
+                name = "index.html"
             if name not in STATIC or req.method != "GET" or req.post_data is not None:
                 errors.append("Unexpected request")
                 return route.abort()
@@ -55,6 +60,8 @@ def open_reader(page, errors):
 
         page.context.route("**/*", local_only)
         page.goto(ORIGIN)
+        if remember:
+            page.locator("#remember").check()
     after_navigation(page)
 
 
@@ -67,7 +74,8 @@ def after_navigation(page):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("edition", type=Path, help="Original ZIP or HTML file outside the checkout")
-    parser.add_argument("--suite", choices=SUITES, help="Default is all three suites")
+    parser.add_argument("--suite", choices=SUITES, help="Choose a local reader test")
+    parser.add_argument("--browser", choices=("chromium", "webkit", "firefox"), default="chromium")
     args = parser.parse_args()
     try:
         edition = verified_path(args.edition)
@@ -76,7 +84,7 @@ def main():
     try:
         import playwright.sync_api
     except ImportError:
-        parser.error("Run from a local Python environment with Playwright and Chromium installed.")
+        parser.error("Run from a local Python environment with Playwright and your chosen browser installed.")
     # The browser has no network. Screen captures, downloads and synthetic
     # progress belong to this temporary directory or the temporary profile.
     with TemporaryDirectory(prefix="bioatlas-tests-") as home:
@@ -86,7 +94,7 @@ def main():
             print(f"Checking {suite} locally...", flush=True)
             result = subprocess.run(
                 [sys.executable, "-I", "-B", str(ROOT / "tests" / f"{suite}.py"), suite],
-                cwd=home, env={**os.environ, EDITION: str(edition)},
+                cwd=home, env={**os.environ, EDITION: str(edition), "BIOATLAS_TEST_BROWSER": args.browser},
             )
             if result.returncode:
                 return result.returncode

@@ -29,3 +29,15 @@
 **/__pycache__/
 *.py[cod]
 .DS_Store
+**/*.lesson
+**/*.term
+**/*.jsonl
+**/*.csv
+**/*.ppt*
+**/*.doc*
+**/originals/
+**/books/
+**/lessons/
+**/vocabulary/
+**/questions/
+**/sources/

@@ -35,7 +35,8 @@ def review(snapshot):
     if WORKFLOW not in files:
         errors.append("Restore the BioAtlas quality workflow.")
     elif len(files[WORKFLOW]) <= 128 * 1024:
-        errors.extend(policy.workflow_issues(files[WORKFLOW]))
+        trusted = (Path(__file__).resolve().parents[1] / WORKFLOW).read_bytes()
+        errors.extend(policy.workflow_issues(files[WORKFLOW], b"tools/verify_runtime.py" in trusted))
     if not trees.ignores_exports(files.get(".gitignore")):
         errors.append("Restore .gitignore coverage for BioAtlas exports, private sources and test evidence.")
     template = files.get(TEMPLATE, b"").decode(errors="replace")

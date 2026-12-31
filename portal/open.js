@@ -2,7 +2,7 @@
 // file bytes, filenames, answers or study progress.
 (() => {
   "use strict";
-  const edition = /*EDITION*/null;
+  const editions = /*EDITIONS*/null;
   const el = id => document.getElementById(id);
   const picker = el("filePicker"), button = el("pickCourse"), note = el("entryStatus");
   const decoder = new TextDecoder("utf-8", {fatal:true});
@@ -43,8 +43,10 @@
     requireEdition(hex===entry.sha256);
   }
   async function readHTML(file) {
-    requireEdition(file.size===edition.html.bytes||file.size===edition.zip.bytes);
-    let bytes = await file.arrayBuffer();
+    const edition = editions.find(item=>file.size===item.html.bytes||file.size===item.zip.bytes);
+    requireEdition(edition);
+    const original = await file.arrayBuffer();
+    let bytes = original;
     if (file.size===edition.zip.bytes) {
       // Validate the entire release before reading its first, known DEFLATE
       // member. There is no general-purpose archive extraction or disk write.
@@ -55,14 +57,14 @@
       const end = start + zip.getUint32(18,true);
       requireEdition(zip.getUint32(0,true)===0x04034b50 && zip.getUint16(8,true)===8 &&
         zip.getUint32(22,true)===edition.html.bytes &&
-        decoder.decode(new Uint8Array(bytes,30,nameLength))==="BioAtlas-2.0/BioAtlas.html");
+        decoder.decode(new Uint8Array(bytes,30,nameLength))==="BioAtlas-"+edition.version+"/BioAtlas.html");
       try {
         const stream = file.slice(start,end).stream().pipeThrough(new DecompressionStream("deflate-raw"));
         bytes = await new Response(stream).arrayBuffer();
       } catch {throw Error("zip")}
     }
     await verify(bytes,edition.html);
-    return new Uint8Array(bytes);
+    return {bytes:new Uint8Array(bytes),edition,original};
   }
   function segment(source, start, end) {
     const at = source.indexOf(start);
@@ -70,11 +72,11 @@
     requireEdition(at>=0&&to>from);
     return source.slice(from,to);
   }
-  function readEdition(bytes) {
+  function readEdition(bytes, legacy) {
     // Read ASCII base64 sections without decoding the whole document to a
-    // single wide string. Ignore the old shell and old progress code.
+    // single wide string. The active reader code always comes from Pages.
     const resources = new Map();
-    let cursor = 0;
+    let cursor = 0, shell;
     while (cursor < bytes.length) {
       const tag = bytes.indexOf(60,cursor);
       if (tag < 0) break;
@@ -83,7 +85,14 @@
       const close = bytes.indexOf(62,cursor);
       if (close<0 || close-cursor>160) continue;
       const head = decoder.decode(bytes.subarray(cursor,close));
-      const item = head.match(/^script type="application\/octet-stream" id="bin-([a-z0-9]+)"$/);
+      if (!shell && head.startsWith("script ")) {
+        const prefix = decoder.decode(bytes.subarray(0,tag));
+        const css = segment(prefix,"<style>","</style>");
+        const body = prefix.slice(prefix.indexOf("<body>")+6);
+        requireEdition(prefix.includes("<body>")&&!/<script\b/i.test(body));
+        shell = {body,css};
+      }
+      const item = head.match(/^script type="application\/octet-stream" id="bin-([A-Za-z0-9_.-]+)"$/);
       if (item) {
         const end = bytes.indexOf(60, close + 1);
         requireEdition(end>close);
@@ -100,12 +109,16 @@
         const end = bytes.indexOf(60,close+1);
         const json = decoder.decode(bytes.subarray(close+1,end));
         const course = JSON.parse(json);
-        requireEdition(Object.keys(course.lessons).length===229 &&
-          Object.keys(course.docs).every(id=>resources.has(id)) && resources.has("maple"));
+        requireEdition(shell && course.lessons && Object.keys(course.docs||{}).every(id=>resources.has(id)));
+        if (!legacy) {
+          requireEdition(course.platform && course.platform.modules);
+          return {resources,json,shell};
+        }
+        requireEdition(resources.has("maple"));
         const scripts = decoder.decode(bytes.subarray(end));
         const figures = segment(scripts,"// diagrams\n","\n// materials\n") + "\n" +
           segment(scripts,"// Original artwork generators, scoped away from the reader.","\nhubEl.addEventListener('click',e=>{");
-        return {resources,json,figures};
+        return {resources,json,figures,shell};
       }
     }
     throw Error("edition");
@@ -120,35 +133,69 @@
       document.body.append(script);
     });
   }
+  function mountChoice(box) {
+    const panel = document.createElement("section");
+    panel.className = "editionChoice";
+    const link = document.createElement("a");
+    link.href = "?choose=1";
+    link.className = "link forget";
+    link.textContent = "Open another edition";
+    const text = document.createElement("p");
+    text.textContent = "3.0 copies 2.0 progress on first use. Each edition then saves separately.";
+    panel.append(link,text);
+    box.append(panel);
+  }
   async function open(file, existing=false) {
     button.disabled = true;
     try {
       status("Checking your course file…");
       if (!window.isSecureContext || !window.crypto?.subtle) throw Error("browser");
-      const {resources,json,figures} = readEdition(await readHTML(file));
-      // This second pin is also enforced by script-src. Only the exact two
-      // approved drawing modules from the verified local edition may run.
-      const hash = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(figures));
-      requireEdition("sha256-"+btoa(String.fromCharCode(...new Uint8Array(hash)))===edition.diagramCsp);
+      const {bytes,edition,original} = await readHTML(file);
+      const archived = edition.version==="2.0";
+      const {resources,json,figures,shell} = readEdition(bytes,archived);
+      if (archived) {
+        // Both the release digest and CSP restrict the archived drawing code.
+        const hash = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(figures));
+        requireEdition("sha256-"+btoa(String.fromCharCode(...new Uint8Array(hash)))===edition.diagramCsp);
+      }
       let remembered = existing, failedSave = false;
       if (!existing && el("remember").checked) {
-        try {await savedFile("save",file);remembered=true}
+        // In some WebKit contexts IndexedDB cannot persist a file handle.
+        // Keep only verified bytes. Never store the user's local filename.
+        try {await savedFile("save",original);remembered=true}
         catch {failedSave=true}
       }
-      window.bioatlasEdition = {resources,remembered,remove:()=>savedFile("remove")};
+      window.bioatlasEdition = {resources,remembered,remove:()=>savedFile("remove"),mount:mountChoice};
+      if (location.search) history.replaceState(null,"",location.pathname+location.hash);
       const holder = document.createElement("script");
       holder.id = "course-data";
       holder.type = "application/json";
       holder.textContent = json;
-      const template = el("studyView");
+      const template = document.createElement("template");
+      template.innerHTML = shell.body;
+      if (archived) {
+        const style = document.createElement("style");
+        style.textContent = shell.css;
+        document.querySelector('link[href="base.css"]').replaceWith(style);
+      }
       document.body.classList.remove("locked");
       document.body.replaceChildren(template.content,holder);
-      await loadScript("study.js");
-      const diagrams = document.createElement("script");
-      diagrams.textContent = figures;
-      document.body.append(diagrams);
-      diagrams.remove();
-      await loadScript("startup.js");
+      if (archived) {
+        await loadScript("archived.js");
+        const diagrams = document.createElement("script");
+        diagrams.textContent = figures;
+        document.body.append(diagrams);
+        diagrams.remove();
+        await loadScript("startup.js");
+        const box = el("transfer");
+        if (box) new MutationObserver(()=>{
+          if (box.open && !box.querySelector(".editionChoice")) mountChoice(box);
+        }).observe(box,{attributes:true,attributeFilter:["open"]});
+      } else {
+        await loadScript("reader.js");
+        await loadScript("study.js");
+      }
+      requireEdition(document.body.dataset.ready==="true");
       if (failedSave) window.notice?.("Course opened for this tab only. Browser storage is unavailable.");
     } catch (error) {
       if (!button.isConnected) {
@@ -159,7 +206,7 @@
       const messages = {
         browser:"Open BioAtlas over HTTPS in a current browser.",
         zip:"Extract the ZIP on your device, then choose BioAtlas.html.",
-        edition:"Choose the original BioAtlas-2.0.zip or BioAtlas.html. Other files cannot be opened."
+        edition:"Choose an original BioAtlas 3.0 or 2.0 ZIP or the BioAtlas.html inside it."
       };
       status(messages[error.message]||"Could not read the course. Choose the file again.",true);
       button.disabled = false;
@@ -175,7 +222,9 @@
     if (file && !button.disabled) open(file);
   };
   savedFile("get").then(file=>{
-    if(file && !button.disabled)open(file,true);
+    if (!file || button.disabled || new URLSearchParams(location.search).has("choose")) return;
+    // Existing 2.0 installations can still hold a File or Blob.
+    open(file instanceof ArrayBuffer ? new Blob([file]) : file,true);
   }).catch(()=>{
     el("remember").closest("label").hidden=true;
   });

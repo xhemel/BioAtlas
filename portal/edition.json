@@ -1,12 +1,11 @@
 {
-  "version": "2.0",
+  "version": "3.0",
   "html": {
-    "bytes": 42549373,
-    "sha256": "54700d5538b6d03f0f7f6c8ded9bb4b75c0dbc682f3a632b90b075e93948e566"
+    "bytes": 54375494,
+    "sha256": "15e945054dc6fcfa8b6edd1be13746587c26b31e35be855ae665d009da23543f"
   },
   "zip": {
-    "bytes": 27250955,
-    "sha256": "a274ae96ea87998e38cb10c906d25222d3c654625fc8bd2b6e6bd20cf6b31975"
-  },
-  "diagramCsp": "sha256-XdHkOJF9lt9V3FfnZw1JzW1uXh8tXgRReW6TS4C2SwE="
+    "bytes": 28715553,
+    "sha256": "cbbe3e1ed9b31d99771fbbce3462e81969b352833a8ba0d0043c6743aae0720d"
+  }
 }

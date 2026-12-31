@@ -6,7 +6,7 @@ Keep a change focused on one learning experience or maintenance task. Describe t
 
 Work in a branch from the latest `main`. Use a trusted checkout with Git, Python 3.10+, Node.js 22+ and either PyYAML or Ruby. The public preview and checks run without a course file. Keep private source material in a separate directory.
 
-1. Edit the reader under `app/` or the local-file entry and sample content under `portal/`. Rebuild the generated public site when either changes.
+1. Edit the local-file entry and sample content under `portal/`. Use the [Learn Atlas project](https://github.com/xhemel/LearnAltas) for a change to shared reading behavior. Rebuild the public site after changing the portal or refreshing the reviewed runtime.
 2. Review the diff for accidental files. Do this before pushing. A public PR check cannot undo disclosure.
 3. Run the preflight and describe the result. Use the staged check to review exactly what will be committed.
 
@@ -32,16 +32,35 @@ The preflight uses Git to check that ignore rules still cover course files, stud
 
 ### Optional local course check
 
-Maintainers who already have an authorized 2.0 edition can use it to test the built reader in a trusted checkout. Keep the file outside Git. Use a local Python environment with Playwright and its Chromium browser installed.
+Maintainers who already have an authorized 3.0 or 2.0 edition can use it to test the built reader in a trusted checkout. Keep the file outside Git. Use a local Python environment with Playwright and its Chromium browser installed.
 
 ```sh
 python3 -I -B tools/render.py --check
-python3 -I -B tests/course.py /path/to/BioAtlas-2.0.zip
+python3 -I -B tests/course.py /path/to/BioAtlas-3.0.zip
 ```
 
-The command also accepts the original HTML file. It verifies the edition, loads the static reader from `docs/` in an offline browser and uses temporary profiles. By default it runs all three suites. Choose `--suite linked` for vocabulary, playback and retry checks, `--suite journey` for the study and recovery flows, or `--suite scan` for all lessons and graded items in both languages.
+The command also accepts the original HTML file. Use `--browser webkit` or `--browser firefox` with those Playwright browser packages installed to repeat the check in another engine. It verifies the edition, loads the static reader from `docs/` in an offline browser and uses temporary profiles. It checks loading, language switching, local persistence and reopening on desktop, tablet and phone. The tablet check exercises opting into a saved course, reloading it and forgetting it without losing study preferences. Full textbook comparisons, card tests, progress recovery and question runs belong in the authorized workspace. Use synthetic profiles for every run.
 
 Keep this check on a personal machine. The command refuses to open a course in GitHub Actions. The public checks work without a course file. Use only a brief, non-sensitive result in a PR and keep test output and screenshots private.
+
+## Refresh the framework
+
+The repository named [LearnAltas](https://github.com/xhemel/LearnAltas) holds Learn Atlas. Review its full commit and use a clean local checkout of that revision. Follow its instructions to install the locked dependencies in an isolated Python 3.12 environment. Make a runtime-only export outside the BioAtlas checkout.
+
+```sh
+shared=../LearnAtlas
+work=$(mktemp -d)
+revision=$(git -C "$shared" rev-parse HEAD)
+"$shared/lesson" runtime -o "$work/runtime"
+python3 -I -B tools/refresh.py "$work/runtime" --commit "$revision" --version 3.0.0
+python3 -I -B tools/render.py
+python3 -I -B tools/render.py --check
+python3 -I -B tools/verify_runtime.py "$work/runtime"
+```
+
+Use the release version of the reviewed checkout. Include the lockfile, the selected runtime assets and any regenerated adapter files in the same change. The checker compares the static file set, sizes and hashes. Never give the refresh command a hosted build, an offline reader or a directory containing a course. Preserve `archived.js` and `startup.js` for the 2.0 adapter.
+
+A new authorized edition changes only the size and SHA-256 values and version in `portal/edition.json`. Review its personal archive privately first. Check an invalid file, remembering and removing a copy, and switching editions with two independent profiles. Keep the 2.0 compatibility fingerprint in `portal/legacy.json`. Never paste personal file contents in an issue, build or test fixture.
 
 ## Write a reviewable PR
 
@@ -95,11 +114,11 @@ The [BioAtlas checks workflow](.github/workflows/quality.yml) runs on the follow
 | --- | --- |
 | PR opened, edited, updated, reopened or changed between draft and ready | Title, description, review evidence, public files, syntax, generated assets and trusted validator tests |
 | Merge group | Proposed tree, generated assets and trusted validator tests |
-| Push to main | Committed tree, validator tests, reproducible public build and browser smoke tests |
+| Push to main | Committed tree, validator tests, reproducible public build, locked framework runtime and browser smoke tests |
 
 **BioAtlas quality** checks a PR by reading Git objects. It checks out the trusted base, parses changed content as data and compares generated output against the trusted renderer. It does not install dependencies from the PR, execute its scripts, start its server or publish a preview. The workflow has read-only repository permissions and uses a full commit ID for checkout.
 
-A maintainer should review changes to workflows, the renderer, edition fingerprints and vendored libraries carefully. A renderer change that alters its output format may require a compatible transition in the trusted renderer first. Ensure the offline edition, CSP pin, ZIP and HTML fingerprints agree before supporting a new edition. Keep private edition bytes out of Git.
+A maintainer should review changes to workflows, the renderer, edition fingerprints and vendored libraries carefully. A renderer change that alters its output format may require a compatible transition in the trusted renderer first. Confirm the edition fingerprints and the frame policy, then verify the exact runtime revision before supporting a new edition. Keep private edition bytes out of Git.
 
 Before merging, match the latest **BioAtlas quality** result to the proposed commit, read the diff and check the evidence from the submitter. A successful static check alone cannot confirm the behavior of the new code on a device. Unresolved merge conflicts can prevent a PR run from starting. A missing, cancelled or outdated run does not count as a pass.
 

@@ -53,7 +53,7 @@ def ignores_exports(raw):
         "BioAtlas-2026-01-01.json", "reports/BioAtlas-1.x-original.json",
         "BioAtlas-site.json", "BioAtlas-1735689600000.json", "BioAtlas-2.0.zip",
         "BioAtlas-Home.html", "release/BioAtlas.html", "library/notes.pdf",
-        "private/study.sqlite3", "evidence/lesson.png",
+        "private/study.sqlite3", "evidence/lesson.png", "book.lesson", "term.term", "quiz.jsonl",
     }
     if not raw or len(raw) > 64 * 1024 or b"\0" in raw:
         return False
