@@ -1,0 +1,40 @@
+name: BioAtlas checks
+
+"on":
+  pull_request:
+    branches: [main]
+    types: [opened, edited, synchronize, reopened, ready_for_review, converted_to_draft]
+  merge_group:
+    types: [checks_requested]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bioatlas-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: BioAtlas quality
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the trusted base only
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+          submodules: false
+      - name: Validate the proposal as data
+        run: python3 -I -B tools/quality.py ci
+      - name: Exercise the trusted checks
+        run: python3 -I -B tests/test_quality.py -v
+      - name: Rebuild and test the published reader on trusted main
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          python3 -I -B tools/render.py --check
+          python3 -I -B tests/preview.py
